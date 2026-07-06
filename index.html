@@ -1,0 +1,2497 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Track - Bitácora de Trazabilidad</title>
+    
+    <!-- jsPDF CDN for Client-Side PDF Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        /* ==========================================================
+           1. ESTILOS GENERALES (MONDAY DARK MODE & BASE)
+           ========================================================== */
+        :root {
+            --bg-color: #111424;
+            --sidebar-color: #151829;
+            --card-color: #1b1e36;
+            --kanban-card: #232743;
+            --border-color: #2d3154;
+            --text-main: #ffffff;
+            --text-muted: #a5a7b0;
+            --primary-blue: #0073ea;
+            --primary-purple: #784bd1;
+            --primary-orange: #d97706;
+            --primary-cyan: #0e7490;
+            --primary-green: #00c875;
+            --primary-red: #e2445c;
+        }
+
+        body.print-mode {
+            --bg-color: #ffffff;
+            --text-main: #000000;
+            --text-muted: #444444;
+            --card-color: #ffffff;
+            --kanban-card: #f9f9f9;
+            --border-color: #cccccc;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            min-height: 100vh;
+            overflow-x: hidden;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        /* ==========================================================
+           2. SIDEBAR E INTERFAZ BASE
+           ========================================================== */
+        aside {
+            width: 250px;
+            background-color: var(--sidebar-color);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+            flex-shrink: 0;
+            transition: all 0.3s ease;
+        }
+
+        body.print-mode aside {
+            display: none;
+        }
+
+        .sidebar-header {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .sidebar-logo {
+            font-size: 44px;
+            margin-bottom: 8px;
+        }
+
+        .sidebar-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .sidebar-subtitle {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .divider {
+            height: 1px;
+            background-color: var(--border-color);
+            margin: 20px 0;
+        }
+
+        .sidebar-section-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .creator-name {
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .sidebar-select {
+            width: 100%;
+            background-color: var(--kanban-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 13px;
+            outline: none;
+        }
+
+        .print-view-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .print-view-checkbox input {
+            cursor: pointer;
+        }
+
+        /* Botón flotante de regreso, visible SIEMPRE mientras la Vista para
+           Imprimir está activa (incluso si el usuario está en el Dashboard
+           principal y la barra lateral con el checkbox está oculta) */
+        .print-mode-exit-btn {
+            display: none;
+        }
+
+        body.print-mode .print-mode-exit-btn {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            z-index: 9999;
+            background-color: var(--primary-blue);
+            color: #ffffff;
+            border: none;
+            border-radius: 6px;
+            padding: 10px 16px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+        }
+
+        body.print-mode .print-mode-exit-btn:hover {
+            filter: brightness(1.1);
+        }
+
+        /* ==========================================================
+           3. CONTENEDOR PRINCIPAL
+           ========================================================== */
+        main {
+            flex-grow: 1;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        body.print-mode main {
+            max-width: 100%;
+            padding: 0;
+        }
+
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 12px;
+        }
+
+        .header-title-area {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-icon {
+            font-size: 32px;
+        }
+
+        .header-texts h1 {
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        .header-texts p {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .workspace-tag {
+            display: inline-block;
+            background-color: var(--primary-blue);
+            color: white;
+            font-size: 9px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 12px;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+
+        .header-meta {
+            text-align: right;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        /* ==========================================================
+           4. WIDGETS KPI
+           ========================================================== */
+        .kpi-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        body.print-mode .kpi-grid {
+            display: none;
+        }
+
+        .kpi-card {
+            flex: 1;
+            min-width: 140px;
+            background-color: var(--card-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 16px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border-left: 5px solid var(--primary-blue);
+        }
+
+        .kpi-card.neutral { border-left-color: var(--text-muted); }
+        .kpi-card.success { border-left-color: var(--primary-green); }
+        .kpi-card.warning { border-left-color: var(--primary-orange); }
+        .kpi-card.danger { border-left-color: var(--primary-red); }
+
+        .kpi-value {
+            font-size: 26px;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        .kpi-label {
+            font-size: 10px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-weight: 700;
+            margin-top: 6px;
+        }
+
+        /* ==========================================================
+           5. DASHBOARD HOME (5 FICHAS GLASSMORPHIC)
+           ========================================================== */
+        .dashboard-home {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .fichas-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            width: 100%;
+        }
+
+        .ficha-btn {
+            height: 160px;
+            border-radius: 12px;
+            border: 2px solid #000000;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+            line-height: 1.4;
+            transition: all 0.3s ease;
+        }
+
+        .ficha-btn span {
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-top: 8px;
+            display: block;
+        }
+
+        /* Colores hover discriminados y sombras de neón */
+        .ficha-btn.f-ident:hover {
+            background-color: var(--primary-blue) !important;
+            border-color: var(--primary-blue) !important;
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(0, 115, 234, 0.45);
+        }
+        .ficha-btn.f-ident:hover span { color: #ffffff; }
+
+        .ficha-btn.f-enfoque:hover {
+            background-color: var(--primary-purple) !important;
+            border-color: var(--primary-purple) !important;
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(120, 75, 209, 0.45);
+        }
+        .ficha-btn.f-enfoque:hover span { color: #ffffff; }
+
+        .ficha-btn.f-arq:hover {
+            background-color: var(--primary-orange) !important;
+            border-color: var(--primary-orange) !important;
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(217, 119, 6, 0.45);
+        }
+        .ficha-btn.f-arq:hover span { color: #ffffff; }
+
+        .ficha-btn.f-tec:hover {
+            background-color: var(--primary-cyan) !important;
+            border-color: var(--primary-cyan) !important;
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(14, 116, 144, 0.45);
+        }
+        .ficha-btn.f-tec:hover span { color: #ffffff; }
+
+        .ficha-btn.f-ref:hover {
+            background-color: var(--primary-green) !important;
+            border-color: var(--primary-green) !important;
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(0, 200, 117, 0.45);
+        }
+        .ficha-btn.f-ref:hover span { color: #ffffff; }
+
+        .dashboard-help-text {
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 500;
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        /* ==========================================================
+           6. SECCIÓN ACTIVA Y FORMULARIOS
+           ========================================================== */
+        .active-section-container {
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .section-two-column-layout {
+            display: grid;
+            grid-template-columns: 7fr 5fr;
+            gap: 20px;
+            width: 100%;
+            align-items: start;
+        }
+
+        .section-left-column {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .section-right-column {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .back-btn {
+            align-self: flex-start;
+            background-color: var(--kanban-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background-color 0.2s;
+        }
+
+        .back-btn:hover {
+            background-color: var(--border-color);
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-main);
+            margin-bottom: 6px;
+        }
+
+        .form-control {
+            width: 100%;
+            background-color: var(--kanban-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 10px 12px;
+            border-radius: 4px;
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-control:focus {
+            border-color: var(--primary-blue);
+        }
+
+        textarea.form-control {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .save-section-btn {
+            background-color: var(--primary-blue);
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 13px;
+            border: none;
+            padding: 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 100%;
+            transition: background-color 0.2s;
+        }
+
+        .save-section-btn:hover {
+            background-color: #0056b3;
+        }
+
+        /* Checkbox list */
+        .checkbox-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .checkbox-item input {
+            cursor: pointer;
+        }
+
+        /* ==========================================================
+           7. TRAZABILIDAD (TABLA Y KANBAN EN REFLEXIÓN)
+           ========================================================== */
+        .reflection-layout {
+            display: grid;
+            grid-template-columns: 7fr 5fr;
+            gap: 20px;
+        }
+
+        .tabs-header {
+            display: flex;
+            background-color: var(--card-color);
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 16px;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            padding: 10px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .tab-btn.active {
+            color: var(--primary-blue);
+            border-bottom-color: var(--primary-blue);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Tabla interactiva */
+        .table-responsive {
+            overflow-x: auto;
+            margin-bottom: 16px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+        }
+
+        table.prompt-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            text-align: left;
+        }
+
+        table.prompt-table th, table.prompt-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        table.prompt-table th {
+            background-color: var(--card-color);
+            color: var(--text-muted);
+            font-weight: 700;
+        }
+
+        table.prompt-table input, table.prompt-table select, table.prompt-table textarea {
+            background-color: transparent;
+            color: var(--text-main);
+            border: none;
+            width: 100%;
+            outline: none;
+            font-family: inherit;
+            font-size: 13px;
+        }
+
+        table.prompt-table select {
+            cursor: pointer;
+        }
+
+        table.prompt-table td.actions {
+            text-align: center;
+        }
+
+        .btn-delete {
+            background: none;
+            border: none;
+            color: var(--primary-red);
+            font-size: 14px;
+            cursor: pointer;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        .btn-delete:hover {
+            background-color: rgba(226, 68, 92, 0.15);
+        }
+
+        /* Kanban */
+        .kanban-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .kanban-col {
+            background-color: var(--card-color);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-height: 250px;
+        }
+
+        .kanban-col-header {
+            color: #ffffff;
+            padding: 6px;
+            border-radius: 4px;
+            font-weight: 700;
+            text-align: center;
+            font-size: 11px;
+            text-transform: uppercase;
+        }
+
+        .kanban-col.k-done .kanban-col-header { background-color: var(--primary-green); }
+        .kanban-col.k-prog .kanban-col-header { background-color: var(--primary-orange); }
+        .kanban-col.k-stuck .kanban-col-header { background-color: var(--primary-red); }
+
+        .kanban-card-item {
+            background-color: var(--kanban-card);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 12px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .kanban-card-title {
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .kanban-card-prompt {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin: 6px 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .kanban-card-controls {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .kanban-card-controls select {
+            flex-grow: 1;
+            background-color: var(--card-color);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            font-size: 10px;
+            border-radius: 3px;
+            padding: 2px 4px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        /* ==========================================================
+           8. AUDIO GRABACIÓN Y EVIDENCIAS
+           ========================================================== */
+        .audio-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .record-btn-container {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-record {
+            flex: 1;
+            padding: 10px;
+            font-weight: 600;
+            font-size: 12px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        #startRecord {
+            background-color: var(--primary-red);
+            color: #ffffff;
+        }
+        #startRecord:hover { background-color: #bd3246; }
+
+        #stopRecord {
+            background-color: var(--text-muted);
+            color: #111424;
+        }
+        #stopRecord:hover { background-color: #8c8e96; }
+
+        audio {
+            width: 100%;
+            margin-top: 8px;
+        }
+
+        .evidence-list {
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .evidence-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 10px;
+            background-color: var(--kanban-card);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 11px;
+        }
+
+        .evidence-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .evidence-thumb {
+            width: 24px;
+            height: 24px;
+            object-fit: cover;
+            border-radius: 2px;
+            border: 1px solid var(--border-color);
+        }
+
+        /* ==========================================================
+           9. PANEL DE COMPILACIÓN DE INFORMES
+           ========================================================== */
+        .report-section {
+            margin-top: 20px;
+            border-top: 1px solid var(--border-color);
+            padding-top: 20px;
+        }
+
+        .report-grid {
+            display: grid;
+            grid-template-columns: 5fr 7fr;
+            gap: 20px;
+        }
+
+        .report-preview-box {
+            background-color: var(--kanban-card);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 16px;
+            height: 280px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 11px;
+            white-space: pre-wrap;
+            color: var(--text-main);
+        }
+
+        .report-buttons {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .btn-report-action {
+            background-color: var(--primary-blue);
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            text-align: center;
+        }
+
+        .btn-report-action:hover {
+            background-color: #0056b3;
+        }
+
+        .btn-report-action.btn-secondary {
+            background-color: var(--kanban-card);
+            border: 1px solid var(--border-color);
+        }
+        .btn-report-action.btn-secondary:hover {
+            background-color: var(--border-color);
+        }
+
+        /* Upload Backup input invisible wrapper */
+        .backup-upload-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+
+        .backup-upload-wrapper input[type=file] {
+            font-size: 100px;
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        /* ==========================================================
+           10. PIE DE PÁGINA
+           ========================================================== */
+        footer {
+            margin-top: auto;
+            text-align: center;
+            font-size: 11px;
+            color: var(--text-muted);
+            padding: 20px 0;
+            border-top: 1px solid var(--border-color);
+        }
+
+        body.print-mode footer {
+            border-top: none;
+            color: #000000;
+        }
+
+        /* ==========================================================
+           11. ESTILOS DE IMPRESIÓN (PRINT STYLES)
+           ========================================================== */
+        .print-only-report {
+            display: none;
+            line-height: 1.6;
+        }
+
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+                display: block !important;
+            }
+            main, aside, .kpi-grid, .dashboard-home, .active-section-container, footer {
+                display: none !important;
+            }
+            .print-only-report {
+                display: block !important;
+                padding: 20px;
+                color: #000000 !important;
+            }
+            .print-only-report h1, .print-only-report h2, .print-only-report h3 {
+                color: #000000 !important;
+                border-bottom: 1px solid #444444;
+                padding-bottom: 4px;
+                margin-top: 20px;
+                margin-bottom: 8px;
+            }
+            .print-only-report p, .print-only-report strong, .print-only-report li {
+                color: #000000 !important;
+            }
+            .print-only-report table {
+                width: 100%;
+                border-collapse: collapse;
+                margin: 12px 0;
+            }
+            .print-only-report table th, .print-only-report table td {
+                border: 1px solid #444444;
+                padding: 6px 10px;
+                font-size: 11px;
+                color: #000000 !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Botón flotante: siempre visible mientras la Vista para Imprimir está
+         activa, para poder regresar a la pantalla de inicio con todos los
+         controles sin quedar atrapado en una vista en blanco. -->
+    <button type="button" class="print-mode-exit-btn" id="btnExitPrintMode" onclick="volverAlDashboardTotal()">⬅️ Regresar al Dashboard</button>
+
+    <!-- ==========================================================
+       SIDEBAR DE NAVEGACIÓN LATERAL
+       ========================================================== -->
+    <aside>
+        <div class="sidebar-header">
+            <div class="sidebar-logo">🧭</div>
+            <h2 class="sidebar-title">Project Track</h2>
+            <p class="sidebar-subtitle">Bitácora de Trazabilidad</p>
+        </div>
+        
+        <div class="divider"></div>
+        
+        <div class="sidebar-section-title">Creador</div>
+        <div class="creator-name">Jorge Cuevas A.</div>
+        <p style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">Desarrollo Tecno-Pedagógico</p>
+        
+        <div class="divider"></div>
+        
+        <div class="sidebar-section-title">Proyecto Activo</div>
+        <select class="sidebar-select" id="activeProjectSelector">
+            <!-- Cargado dinámicamente desde JavaScript -->
+        </select>
+        <div id="addProjectWrapper" style="margin-top: 8px;">
+            <button class="btn-report-action btn-secondary" style="width: 100%; font-size: 11px;" onclick="habilitarCrearProyecto(true)">➕ Agregar Proyecto</button>
+        </div>
+        
+        <div class="divider"></div>
+        
+        <div class="sidebar-section-title">Vistas Especiales</div>
+        <label class="print-view-checkbox">
+            <input type="checkbox" id="togglePrintCheckbox">
+            <span>Vista para Imprimir</span>
+        </label>
+    </aside>
+
+    <!-- ==========================================================
+       CONTENEDOR DE CONTENIDO PRINCIPAL
+       ========================================================== -->
+    <main>
+        
+        <!-- ENCABEZADO DE DASHBOARD -->
+        <div class="header-top">
+            <div class="header-title-area">
+                <div class="header-icon">📊</div>
+                <div class="header-texts">
+                    <span class="workspace-tag">Dashboard de Trazabilidad</span>
+                    <h1 id="topResourceName">Cargando recurso...</h1>
+                    <p>Bitácora de Trazabilidad &bull; Creado por: <strong>Jorge Cuevas A.</strong></p>
+                </div>
+            </div>
+            <div class="header-meta">
+                <strong>Dashboard ID:</strong> <span id="topDashboardId">recurso_digital_cdd</span><br>
+                <strong>Emisión:</strong> <span id="topEmisionDate">06-07-2026</span>
+            </div>
+        </div>
+
+        <!-- REJILLA DE WIDGETS KPI -->
+        <div class="kpi-grid">
+            <div class="kpi-card neutral">
+                <div class="kpi-value" id="kpiTotalPrompts">0</div>
+                <div class="kpi-label">Decisiones registradas</div>
+            </div>
+            <div class="kpi-card success">
+                <div class="kpi-value" id="kpiAceptados">0</div>
+                <div class="kpi-label">Prompts Aceptados</div>
+            </div>
+            <div class="kpi-card warning">
+                <div class="kpi-value" id="kpiModificados">0</div>
+                <div class="kpi-label">Prompts Modificados</div>
+            </div>
+            <div class="kpi-card danger">
+                <div class="kpi-value" id="kpiDescartados">0</div>
+                <div class="kpi-label">Prompts Descartados</div>
+            </div>
+            <div class="kpi-card success" style="border-left-color: var(--primary-blue);">
+                <div class="kpi-value" id="kpiAccesibilidad">0/8</div>
+                <div class="kpi-label">Criterios Accesibilidad</div>
+            </div>
+        </div>
+
+        <!-- ----------------------------------------------------------
+           VISTA 1: DASHBOARD HOME (5 FICHAS GLASSMORPHIC)
+           ---------------------------------------------------------- -->
+        <div class="dashboard-home" id="dashboardHome">
+            <div class="fichas-grid">
+                <button class="ficha-btn f-ident" data-section="Identificación">
+                    Identificación
+                    <span>(Datos generales)</span>
+                </button>
+                <button class="ficha-btn f-enfoque" data-section="Enfoque">
+                    Enfoque
+                    <span>(Decisión didáctica)</span>
+                </button>
+                <button class="ficha-btn f-arq" data-section="Arquitectura">
+                    Arquitectura
+                    <span>(Secuencias y feedback)</span>
+                </button>
+                <button class="ficha-btn f-tec" data-section="Técnico & Accesibilidad">
+                    Técnico & Accesibilidad
+                    <span>(Código y ética)</span>
+                </button>
+                <button class="ficha-btn f-ref" data-section="Reflexión">
+                    Reflexión
+                    <span>(Trazabilidad de IA)</span>
+                </button>
+            </div>
+            <p class="dashboard-help-text">Selecciona una de las fichas superiores para abrir su configuración y herramientas de trazabilidad.</p>
+        </div>
+
+        <!-- ----------------------------------------------------------
+           VISTA 2: SECCIÓN ABIERTA O ACTIVE VIEW
+           ---------------------------------------------------------- -->
+        <div class="active-section-container" id="activeSectionContainer">
+            <button class="back-btn" id="btnBackToDashboard">⬅️ Regresar al Dashboard Central</button>
+            
+            <div class="section-two-column-layout">
+                
+                <!-- COLUMNA IZQUIERDA: FORMULARIOS DE LAS FICHAS (Solo uno visible) -->
+                <div class="section-left-column">
+                    
+                    <!-- PANEL: IDENTIFICACIÓN -->
+                    <div class="monday-card section-panel" id="panel-Identificación" style="display:none;">
+                        <h3 style="margin-bottom:12px;">Identificación General</h3>
+                        <p style="font-size:12px; color:var(--text-muted); margin-bottom:20px;">Registra la información de autoría, herramientas del recurso digital y el problema pedagógico central.</p>
+                        
+                        <div class="form-group">
+                            <label>Creador / Estudiante</label>
+                            <input type="text" class="form-control" id="inp_nombre_estudiante" value="Jorge Cuevas A.">
+                        </div>
+                        <div class="form-group">
+                            <label>Nombre del Recurso Digital</label>
+                            <input type="text" class="form-control" id="inp_nombre_recurso" placeholder="Ej. Mi Recurso Digital">
+                        </div>
+                        <div class="form-group">
+                            <label>Público Destinatario</label>
+                            <input type="text" class="form-control" id="inp_publico_destinatario">
+                        </div>
+                        <div class="form-group">
+                            <label>Fecha</label>
+                            <input type="date" class="form-control" id="inp_fecha">
+                        </div>
+                        <div class="form-group">
+                            <label>Herramientas generales utilizadas</label>
+                            <textarea class="form-control" id="inp_herramientas" placeholder="Ej. Streamlit, Canva, Gemini"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>Problema pedagógico abordado</label>
+                            <textarea class="form-control" id="inp_problema_pedagogico"></textarea>
+                        </div>
+                        
+                        <button class="save-section-btn" onclick="guardarFichaActiva()">💾 Guardar Identificación</button>
+                    </div>
+
+                    <!-- PANEL: ENFOQUE -->
+                    <div class="monday-card section-panel" id="panel-Enfoque" style="display:none;">
+                        <h3 style="margin-bottom:12px;">Enfoque y Decisión Didáctica</h3>
+                        <p style="font-size:12px; color:var(--text-muted); margin-bottom:20px;">Define las necesidades de aprendizaje que busca resolver el recurso digital y sus sustentos teóricos.</p>
+                        
+                        <div class="form-group">
+                            <label>¿Qué necesidad de aprendizaje busca resolver?</label>
+                            <textarea class="form-control" id="inp_necesidad_aprendizaje"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>Teoría / Modelo Pedagógico de sustento</label>
+                            <textarea class="form-control" id="inp_fundamento_pedagogico"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>Resultado de aprendizaje relacionado</label>
+                            <textarea class="form-control" id="inp_resultado_aprendizaje"></textarea>
+                        </div>
+                        
+                        <button class="save-section-btn" onclick="guardarFichaActiva()">💾 Guardar Decisiones Didácticas</button>
+                    </div>
+
+                    <!-- PANEL: ARQUITECTURA -->
+                    <div class="monday-card section-panel" id="panel-Arquitectura" style="display:none;">
+                        <h3 style="margin-bottom:12px;">Arquitectura del Recurso</h3>
+                        <p style="font-size:12px; color:var(--text-muted); margin-bottom:20px;">Establece la secuencia estructural del recurso digital, condiciones de avance y los mecanismos de feedback formativo.</p>
+                        
+                        <div class="form-group">
+                            <label>Organización básica (etapas, niveles, pantallas, rutas)</label>
+                            <textarea class="form-control" id="inp_organizacion_recurso"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>¿Qué debe hacer el usuario para avanzar?</label>
+                            <textarea class="form-control" id="inp_condiciones_avance"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>Tipo de retroalimentación</label>
+                            <textarea class="form-control" id="inp_tipo_feedback"></textarea>
+                        </div>
+                        
+                        <button class="save-section-btn" onclick="guardarFichaActiva()">💾 Guardar Arquitectura del Recurso</button>
+                    </div>
+
+                    <!-- PANEL: TÉCNICO & ACCESIBILIDAD -->
+                    <div class="monday-card section-panel" id="panel-Técnico & Accesibilidad" style="display:none;">
+                        <h3 style="margin-bottom:12px;">Técnico & Accesibilidad</h3>
+                        <p style="font-size:12px; color:var(--text-muted); margin-bottom:20px;">Define las decisiones tecnológicas principales, criterios de inclusión y decisiones éticas del desarrollo.</p>
+                        
+                        <div class="form-group">
+                            <label>Lenguaje o herramienta técnica de desarrollo</label>
+                            <input type="text" class="form-control" id="inp_herramienta_tecnica">
+                        </div>
+                        <div class="form-group">
+                            <label>Partes apoyadas por Inteligencia Artificial</label>
+                            <textarea class="form-control" id="inp_partes_apoyadas_ia"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>Partes modificadas o diseñadas manualmente</label>
+                            <textarea class="form-control" id="inp_partes_ajustadas"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>Limitaciones técnicas</label>
+                            <textarea class="form-control" id="inp_limitaciones_tecnicas"></textarea>
+                        </div>
+                        
+                        <div class="divider"></div>
+                        
+                        <h4 style="margin-bottom:10px;">Accesibilidad, Inclusión y Ética</h4>
+                        <div class="form-group">
+                            <label>Criterios de accesibilidad considerados</label>
+                            <div class="checkbox-grid">
+                                <label class="checkbox-item"><input type="checkbox" class="crit-check" value="Contraste visual suficiente"><span>Contraste visual suficiente</span></label>
+                                <label class="checkbox-item"><input type="checkbox" class="crit-check" value="Instrucciones claras"><span>Instrucciones claras</span></label>
+                                <label class="checkbox-item"><input type="checkbox" class="crit-check" value="Navegación simple y predecible"><span>Navegación simple e intuitiva</span></label>
+                                <label class="checkbox-item"><input type="checkbox" class="crit-check" value="Lenguaje inclusivo y comprensible"><span>Lenguaje inclusivo</span></label>
+                                <label class="checkbox-item"><input type="checkbox" class="crit-check" value="Uso responsable de datos"><span>Uso responsable de datos</span></label>
+                                <label class="checkbox-item"><input type="checkbox" class="crit-check" value="Revisión de posibles sesgos"><span>Revisión de sesgos</span></label>
+                                <label class="checkbox-item"><input type="checkbox" class="crit-check" value="Respeto por derechos de autor o licencias"><span>Derechos de autor</span></label>
+                                <label class="checkbox-item"><input type="checkbox" class="crit-check" value="Control humano sobre las decisiones de IA"><span>Control humano sobre la IA</span></label>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Decisión ética o inclusiva</label>
+                            <textarea class="form-control" id="inp_decision_etica"></textarea>
+                        </div>
+                        
+                        <button class="save-section-btn" onclick="guardarFichaActiva()">💾 Guardar Técnico & Accesibilidad</button>
+                    </div>
+
+                    <!-- PANEL: REFLEXIÓN -->
+                    <div class="monday-card section-panel" id="panel-Reflexión" style="display:none;">
+                        <h3 style="margin-bottom:20px;">Reflexión & Trazabilidad de IA</h3>
+                        
+                        <!-- ITERACIONES Y REFLEXIONES FORM -->
+                        <h4 style="margin-top:10px; margin-bottom:10px;">🔄 Iteración Principal y Reflexión Final</h4>
+                        <div class="form-group">
+                            <label>Problema o debilidad en Versión 1</label>
+                            <textarea class="form-control" id="inp_problema_detectado"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>Cambio implementado en el recurso</label>
+                            <textarea class="form-control" id="inp_cambio_realizado"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>Justificación pedagógica del cambio</label>
+                            <textarea class="form-control" id="inp_justificacion_cambio"></textarea>
+                        </div>
+                        
+                        <div class="divider"></div>
+                        
+                        <div class="form-group">
+                            <label>¿Qué aprendí sobre diseño tecno-pedagógico?</label>
+                            <textarea class="form-control" id="inp_aprendizaje_diseno"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>¿Qué aprendí sobre el uso de IA?</label>
+                            <textarea class="form-control" id="inp_aprendizaje_ia"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>¿Qué decisión no delegaría nunca en la IA?</label>
+                            <textarea class="form-control" id="inp_decision_no_delegable"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>¿Cómo transferiré este aprendizaje a mi práctica o investigación?</label>
+                            <textarea class="form-control" id="inp_transferencia"></textarea>
+                        </div>
+                        
+                        <button class="save-section-btn" onclick="guardarFichaActiva()">💾 Guardar Reflexiones e Iteración</button>
+                        
+                        <!-- COMPILADOR INTEGRADO DE INFORMES (AL FINAL DE REFLEXIÓN) -->
+                        <div class="report-section">
+                            <h3 style="margin-bottom:10px;">💾 Generación de Reporte y Respaldos</h3>
+                            <p style="font-size:12px; color:var(--text-muted); margin-bottom:20px;">Compila toda la bitácora del dashboard en un informe ejecutivo limpio y ordenado.</p>
+                            
+                            <div class="report-grid">
+                                
+                                <!-- BOTONES DE COMPILACIÓN -->
+                                <div style="background-color:var(--card-color); border:1px solid var(--border-color); border-radius:6px; padding:16px; display:flex; flex-direction:column; gap:10px; justify-content:center;">
+                                    <h4 style="font-size:13px; margin-bottom:6px;">Acciones de Reporte</h4>
+                                    <button class="btn-report-action" onclick="compilarInformeMD()">📄 Compilar Informe Ejecutivo</button>
+                                    
+                                    <div id="compiledOptions" style="display:none; flex-direction:column; gap:8px;">
+                                        <button class="btn-report-action" onclick="descargarReporteMD()">⬇️ Descargar (Markdown)</button>
+                                        <button class="btn-report-action" onclick="descargarReportePDF()">⬇️ Guardar en PDF</button>
+                                        <button class="btn-report-action" onclick="imprimirYRegresar()">🖨️ Imprimir Reporte</button>
+                                        <button class="btn-report-action btn-secondary" onclick="descargarRespaldoJSON()">⬇️ Descargar Respaldo JSON</button>
+                                    </div>
+                                    
+                                    <div class="divider" style="margin:10px 0;"></div>
+                                    
+                                    <div class="backup-upload-wrapper">
+                                        <button class="btn-report-action btn-secondary" style="width:100%;">📁 Importar Respaldo JSON</button>
+                                        <input type="file" id="importJsonBackup" accept=".json">
+                                    </div>
+                                </div>
+                                
+                                <!-- VISTA PREVIA DEL INFORME -->
+                                <div style="background-color:var(--card-color); border:1px solid var(--border-color); border-radius:6px; padding:16px;">
+                                    <h4 style="font-size:13px; margin-bottom:10px;">Vista Previa del Informe</h4>
+                                    <div class="report-preview-box" id="reportPreviewContainer">Presiona el botón de compilar para generar el informe.</div>
+                                </div>
+                                
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- COLUMNA DERECHA: PESTAÑAS GLOBALES DE TRAZABILIDAD (IA, VOZ, EVIDENCIAS) -->
+                <div class="section-right-column">
+                    <div class="monday-card" style="padding: 16px;">
+                        
+                        <!-- PESTAÑAS GLOBALES -->
+                        <div class="tabs-header" style="margin-bottom:12px;">
+                            <button class="tab-btn active" id="btn-global-ia" onclick="switchGlobalSidebarTab('gtab-ia-board', this)">🤖 Tablero de IA</button>
+                            <button class="tab-btn" id="btn-global-voz" onclick="switchGlobalSidebarTab('gtab-voice-recorder', this)">🎙️ Nota de Voz</button>
+                            <button class="tab-btn" id="btn-global-evidencias" onclick="switchGlobalSidebarTab('gtab-evidences', this)">📁 Evidencias</button>
+                        </div>
+
+                        <!-- CONTENIDO 1: TABLERO DE IA (MUDADO DESDE REFLEXIÓN!) -->
+                        <div class="tab-content active" id="gtab-ia-board">
+                            <h4 style="margin-bottom:10px; font-size:13px;">Tabla y Kanban de Decisiones de IA</h4>
+                            <p style="font-size:11px; color:var(--text-muted); margin-bottom:12px;">Edita celdas directamente. La tabla se sincroniza con el tablero Kanban en tiempo real.</p>
+                            
+                            <!-- Botón para ver Tabla vs Kanban -->
+                            <div class="tabs-header" style="font-size:11px; background-color:transparent; margin-bottom:10px; border-bottom:1px solid var(--border-color);">
+                                <button class="tab-btn active" id="btn-sub-table" style="padding: 4px 10px; font-size:11px;" onclick="switchSubTab('gtab-sub-table', this)">📋 Tabla</button>
+                                <button class="tab-btn" id="btn-sub-kanban" style="padding: 4px 10px; font-size:11px;" onclick="switchSubTab('gtab-sub-kanban', this)">🗂️ Kanban</button>
+                            </div>
+
+                            <!-- SUB-TAB: TABLA -->
+                            <div class="sub-tab-content active" id="gtab-sub-table">
+                                <div class="table-responsive" style="max-height: 240px;">
+                                    <table class="prompt-table" style="font-size:11px;">
+                                        <thead>
+                                            <tr>
+                                                <th style="width: 30px; font-size:11px; padding:6px;">ID</th>
+                                                <th style="font-size:11px; padding:6px;">Propósito / Prompt</th>
+                                                <th style="width: 90px; font-size:11px; padding:6px;">Decisión</th>
+                                                <th style="width: 30px; text-align:center; font-size:11px; padding:6px;">Acción</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="promptTableBodyGlobal">
+                                            <!-- Cargado dinámicamente -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- SUB-TAB: KANBAN -->
+                            <div class="sub-tab-content" id="gtab-sub-kanban" style="display:none;">
+                                <div class="kanban-grid" style="grid-template-columns: 1fr; gap: 8px;">
+                                    <div class="kanban-col k-done" style="min-height: 100px;">
+                                        <div class="kanban-col-header" style="font-size:9px; padding:3px;">Se aceptó</div>
+                                        <div class="kanban-cards-container" id="kanban-done-container-global"></div>
+                                    </div>
+                                    <div class="kanban-col k-prog" style="min-height: 100px;">
+                                        <div class="kanban-col-header" style="font-size:9px; padding:3px;">Se modificó</div>
+                                        <div class="kanban-cards-container" id="kanban-prog-container-global"></div>
+                                    </div>
+                                    <div class="kanban-col k-stuck" style="min-height: 100px;">
+                                        <div class="kanban-col-header" style="font-size:9px; padding:3px;">Se descartó</div>
+                                        <div class="kanban-cards-container" id="kanban-stuck-container-global"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="divider" style="margin: 10px 0;"></div>
+
+                            <!-- Formulario rápido manual de Prompts -->
+                            <div style="background-color: var(--kanban-card); border: 1px solid var(--border-color); border-radius: 6px; padding: 10px;">
+                                <span style="font-size: 11px; font-weight: 700; display: block; margin-bottom: 6px;">➕ Registrar Prompt / Decisión IA</span>
+                                <div class="form-group" style="margin-bottom: 8px;">
+                                    <input type="text" class="form-control" id="gm_proposito" style="padding: 5px 8px; font-size: 11px;" placeholder="Propósito (Ej. Resumen pedagógico)">
+                                </div>
+                                <div class="form-group" style="margin-bottom: 8px;">
+                                    <textarea class="form-control" id="gm_prompt" style="padding: 5px 8px; font-size: 11px; min-height:40px;" placeholder="Prompt utilizado..."></textarea>
+                                </div>
+                                <div class="form-group" style="margin-bottom: 8px; display: flex; gap: 6px;">
+                                    <select class="form-control" id="gm_decision" style="padding: 4px; font-size: 11px; flex-grow: 1;">
+                                        <option value="Se aceptó">Se aceptó</option>
+                                        <option value="Se modificó">Se modificó</option>
+                                        <option value="Se descartó">Se descartó</option>
+                                    </select>
+                                    <button class="save-section-btn" style="padding: 6px 12px; font-size: 11px; width: auto;" onclick="agregarPromptManualGlobal()">Añadir</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- CONTENIDO 2: NOTA DE VOZ -->
+                        <div class="tab-content" id="gtab-voice-recorder" style="display:none;">
+                            <h4 style="margin-bottom:8px; font-size:13px;">🎙️ Grabadora con Transcripción en Vivo</h4>
+                            <p style="font-size:11px; color:var(--text-muted); margin-bottom:12px;">Graba tus reflexiones orales en tiempo real. La transcripción se generará automáticamente.</p>
+                            
+                            <div class="audio-controls">
+                                <div class="record-btn-container">
+                                    <button class="btn-record" id="startRecord">🎙️ Iniciar</button>
+                                    <button class="btn-record" id="stopRecord" disabled>⏹️ Detener</button>
+                                </div>
+                                <span id="recordStatus" style="font-size:11px; text-align:center; display:block; color:var(--primary-green); font-weight:600; margin-top:4px;">Listo para grabar</span>
+                                
+                                <audio id="audioPlayback" controls style="display:none; margin-top:8px;"></audio>
+                                
+                                <div style="margin-top:10px;">
+                                    <label style="font-size:11px; font-weight:600; color:var(--text-main); display:block; margin-bottom:4px;">Texto Transcrito (Editable):</label>
+                                    <textarea class="form-control" id="voiceTranscriptText" style="font-size:11px; min-height:120px; padding:8px; line-height:1.4;" placeholder="La transcripción de tu voz aparecerá aquí en tiempo real al hablar..."></textarea>
+                                </div>
+                                
+                                <button class="save-section-btn" style="padding:8px; font-size:11px; margin-top:8px; background-color: var(--primary-purple);" onclick="agregarTranscripcionAlTablero()">➕ Registrar en Tablero de Prompts</button>
+                            </div>
+                        </div>
+
+                        <!-- CONTENIDO 3: EVIDENCIAS -->
+                        <div class="tab-content" id="gtab-evidences" style="display:none;">
+                            <h4 style="margin-bottom:8px; font-size:13px;">🖼️ Carga de Archivos de Evidencias</h4>
+                            <p style="font-size:11px; color:var(--text-muted); margin-bottom:12px;">Carga capturas de pantalla (png/jpg) o audios externos de proceso (mp3/wav).</p>
+                            
+                            <div class="form-group" style="margin-bottom:10px;">
+                                <label style="font-size:11px;">Screenshots (PNG/JPG)</label>
+                                <input type="file" id="uploadScreenshots" accept="image/*" multiple style="font-size:11px; width:100%;">
+                            </div>
+                            <div class="form-group" style="margin-bottom:10px;">
+                                <label style="font-size:11px;">Audios Externos (MP3/WAV)</label>
+                                <input type="file" id="uploadAudios" accept="audio/*" multiple style="font-size:11px; width:100%;">
+                            </div>
+
+                            <div class="divider" style="margin: 10px 0;"></div>
+
+                            <h4 style="margin-bottom:8px; font-size:12px;">📁 Evidencias de este Proyecto</h4>
+                            <div class="evidence-list" id="evidenceListContainer">
+                                <span style="font-size:11px; color:var(--text-muted);">No hay capturas ni audios cargados en esta sesión.</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+        
+        <!-- PIE DE PÁGINA -->
+        <footer>
+            Project Track v2.0 &bull; Bitácora de Trazabilidad Tecno-Pedagógica &bull; Creado por Jorge Cuevas A. &bull; Licencia Abierta para CDD
+        </footer>
+
+    </main>
+
+    <!-- ==========================================================
+       12. VISTA DE IMPRESIÓN (PRINT PREVIEW WRAPPER)
+       ========================================================== -->
+    <div class="print-only-report" id="printOnlyReport">
+        <!-- Renderizado del informe en blanco y negro para imprimir a PDF -->
+    </div>
+
+
+    <!-- ==========================================================
+       13. LÓGICA DE JAVASCRIPT DE LA BITÁCORA (PERSISTENCIA E EVENTOS)
+       ========================================================== -->
+    <script>
+        // ==========================================================
+        // A. CONSTANTES E ESTRUCTURA DE DATOS INICIAL
+        // ==========================================================
+        const DEFAULT_DB = {
+            proyecto: {
+                nombre_estudiante: "Jorge Cuevas A.",
+                nombre_recurso: "Mi Recurso Pedagógico",
+                problema_pedagogico: "",
+                publico_destinatario: "",
+                fecha: new Date().toISOString().substring(0, 10),
+                herramientas: "",
+                necesidad_aprendizaje: "",
+                fundamento_pedagogico: "",
+                resultado_aprendizaje: "",
+                organizacion_recurso: "",
+                condiciones_avance: "",
+                tipo_feedback: "",
+                herramienta_tecnica: "",
+                partes_apoyadas_ia: "",
+                partes_ajustadas: "",
+                limitaciones_tecnicas: "",
+                criterios_accesibilidad: [],
+                decision_etica: "",
+                problema_detectado: "",
+                cambio_realizado: "",
+                justificacion_cambio: "",
+                aprendizaje_diseno: "",
+                aprendizaje_ia: "",
+                decision_no_delegable: "",
+                transferencia: "",
+                transcripcion_nota: ""
+            },
+            items: [
+                {
+                    id: "1",
+                    fecha: "06-07-2026",
+                    proposito: "Diseño instruccional inicial",
+                    prompt: "Escribe un prompt para estructurar actividades de aprendizaje...",
+                    decision: "Se aceptó",
+                    justificacion: "Se integró directamente sin cambios."
+                },
+                {
+                    id: "2",
+                    fecha: "06-07-2026",
+                    proposito: "Rúbrica de evaluación formativa",
+                    prompt: "Genera una tabla de rúbrica para debate con tres niveles...",
+                    decision: "Se modificó",
+                    justificacion: "Se simplificaron los descriptores de logro."
+                }
+            ],
+            evidencias: [], // lista de { nombre: str, tipo: str, size: int, data: base64 }
+            audioNota: null  // base64 de nota de voz grabada
+        };
+
+        let db = null;
+        let activeProject = "recurso_digital_cdd";
+        let activeCard = "Dashboard";
+        let compiledReportText = "";
+
+        // ==========================================================
+        // B. CARGA, GUARDADO E INICIALIZACIÓN
+        // ==========================================================
+        function renderProjectSelectorOptions() {
+            let list = [];
+            const storedList = localStorage.getItem("PT_PROJECTS_LIST");
+            if (storedList) {
+                try {
+                    list = JSON.parse(storedList);
+                } catch(e) {
+                    list = [
+                        { id: "recurso_digital_cdd", nombre: "Recurso Digital CDD" },
+                        { id: "sandbox_pruebas", nombre: "Sandbox de Pruebas" }
+                    ];
+                }
+            } else {
+                list = [
+                    { id: "recurso_digital_cdd", nombre: "Recurso Digital CDD" },
+                    { id: "sandbox_pruebas", nombre: "Sandbox de Pruebas" }
+                ];
+                localStorage.setItem("PT_PROJECTS_LIST", JSON.stringify(list));
+            }
+
+            const selector = document.getElementById('activeProjectSelector');
+            selector.innerHTML = "";
+            list.forEach(proj => {
+                const opt = document.createElement('option');
+                opt.value = proj.id;
+                opt.innerText = proj.nombre;
+                selector.appendChild(opt);
+            });
+            selector.value = activeProject;
+        }
+
+        function habilitarCrearProyecto(mostrar) {
+            const wrapper = document.getElementById('addProjectWrapper');
+            if (mostrar) {
+                wrapper.innerHTML = `
+                    <div style="display: flex; flex-direction: column; gap: 6px; padding: 4px 0;">
+                        <input type="text" id="newProjectNameInput" class="form-control" style="font-size:11px; padding: 6px 8px; background-color: var(--card-color); border:1px solid var(--border-color); color:var(--text-main);" placeholder="Nombre del proyecto...">
+                        <div style="display: flex; gap: 4px;">
+                            <button class="btn-report-action" style="flex:1; padding: 5px; font-size:10px; background-color: var(--primary-green);" onclick="confirmarCrearProyecto()">Guardar</button>
+                            <button class="btn-report-action btn-secondary" style="flex:1; padding: 5px; font-size:10px;" onclick="habilitarCrearProyecto(false)">Cancelar</button>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('newProjectNameInput').focus();
+            } else {
+                wrapper.innerHTML = `
+                    <button class="btn-report-action btn-secondary" style="width: 100%; font-size: 11px;" onclick="habilitarCrearProyecto(true)">➕ Agregar Proyecto</button>
+                `;
+            }
+        }
+
+        function confirmarCrearProyecto() {
+            const input = document.getElementById('newProjectNameInput');
+            const name = input ? input.value.trim() : "";
+            if (!name) {
+                alert("Por favor ingresa un nombre para el proyecto.");
+                return;
+            }
+
+            // Generar clave/id única
+            const key = "proj_" + Date.now();
+            let list = [];
+            const storedList = localStorage.getItem("PT_PROJECTS_LIST");
+            if (storedList) {
+                try { list = JSON.parse(storedList); } catch(e) {}
+            }
+            
+            // Añadir a la lista
+            list.push({ id: key, nombre: name });
+            localStorage.setItem("PT_PROJECTS_LIST", JSON.stringify(list));
+
+            // Inicializar base de datos del proyecto con la plantilla por defecto
+            const defaultDbCopy = JSON.parse(JSON.stringify(DEFAULT_DB));
+            defaultDbCopy.proyecto.nombre_recurso = name; // Poner nombre del proyecto como nombre por defecto del recurso
+            localStorage.setItem("PT_DB_" + key, JSON.stringify(defaultDbCopy));
+
+            // Cambiar a este proyecto y renderizar de nuevo
+            activeProject = key;
+            
+            renderProjectSelectorOptions();
+            initApp();
+            
+            habilitarCrearProyecto(false);
+            alert("¡Proyecto '" + name + "' creado y activado!");
+        }
+
+        function initApp() {
+            // Asegurar que las opciones del selector de proyecto estén cargadas
+            const selector = document.getElementById('activeProjectSelector');
+            if (selector.options.length === 0) {
+                const storedList = localStorage.getItem("PT_PROJECTS_LIST");
+                let list = [];
+                if (storedList) {
+                    try { list = JSON.parse(storedList); } catch(e) {}
+                }
+                if (list.length > 0) {
+                    if (!list.some(p => p.id === activeProject)) {
+                        activeProject = list[0].id;
+                    }
+                }
+                renderProjectSelectorOptions();
+            }
+            
+            activeProject = selector.value;
+            const stored = localStorage.getItem("PT_DB_" + activeProject);
+            
+            if (stored) {
+                try {
+                    db = JSON.parse(stored);
+                } catch(e) {
+                    db = JSON.parse(JSON.stringify(DEFAULT_DB));
+                }
+            } else {
+                db = JSON.parse(JSON.stringify(DEFAULT_DB));
+            }
+            
+            // Garantizar arrays de evidencias e items
+            if(!db.items) db.items = [];
+            if(!db.evidencias) db.evidencias = [];
+
+            actualizarVistaHeader();
+            actualizarKPIs();
+            renderFormularios();
+            renderPromptTable();
+            renderKanban();
+            renderEvidencias();
+            
+            // Cargar audio nota si existe
+            const audioPlayback = document.getElementById('audioPlayback');
+            if (db.audioNota) {
+                audioPlayback.src = db.audioNota;
+                audioPlayback.style.display = "block";
+            } else {
+                audioPlayback.src = "";
+                audioPlayback.style.display = "none";
+            }
+            
+            // Garantizar transcripción en base de datos
+            if (!db.proyecto.transcripcion_nota) db.proyecto.transcripcion_nota = "";
+            document.getElementById('voiceTranscriptText').value = db.proyecto.transcripcion_nota;
+            
+            // Auto-guardado de la transcripción manual al escribir
+            document.getElementById('voiceTranscriptText').addEventListener('input', function(e) {
+                db.proyecto.transcripcion_nota = e.target.value;
+                saveDB();
+            });
+
+            // Inicializar Speech Recognition
+            initSpeechRecognition();
+
+            document.getElementById('compiledOptions').style.display = "none";
+            document.getElementById('reportPreviewContainer').innerText = "Presiona el botón de compilar para generar el informe.";
+        }
+
+        function saveDB() {
+            localStorage.setItem("PT_DB_" + activeProject, JSON.stringify(db));
+            actualizarKPIs();
+        }
+
+        function actualizarVistaHeader() {
+            document.getElementById('topResourceName').innerText = db.proyecto.nombre_recurso || "Recurso sin nombre";
+            document.getElementById('topDashboardId').innerText = activeProject;
+            document.getElementById('topEmisionDate').innerText = new Date().toLocaleDateString('es-ES');
+        }
+
+        function actualizarKPIs() {
+            const promptsCount = db.items.length;
+            const doneCount = db.items.filter(x => x.decision === "Se aceptó").length;
+            const progCount = db.items.filter(x => x.decision === "Se modificó").length;
+            const stuckCount = db.items.filter(x => x.decision === "Se descartó").length;
+            const critCount = db.proyecto.criterios_accesibilidad ? db.proyecto.criterios_accesibilidad.length : 0;
+
+            document.getElementById('kpiTotalPrompts').innerText = promptsCount;
+            document.getElementById('kpiAceptados').innerText = doneCount;
+            document.getElementById('kpiModificados').innerText = progCount;
+            document.getElementById('kpiDescartados').innerText = stuckCount;
+            document.getElementById('kpiAccesibilidad').innerText = critCount + "/8";
+        }
+
+        // ==========================================================
+        // C. RENDERIZADO DE CONTENIDOS Y FORMULARIOS
+        // ==========================================================
+        function renderFormularios() {
+            const p = db.proyecto;
+            
+            // Ficha 1
+            document.getElementById('inp_nombre_estudiante').value = p.nombre_estudiante || "Jorge Cuevas A.";
+            document.getElementById('inp_nombre_recurso').value = p.nombre_recurso || "";
+            document.getElementById('inp_publico_destinatario').value = p.publico_destinatario || "";
+            document.getElementById('inp_fecha').value = p.fecha || new Date().toISOString().substring(0, 10);
+            document.getElementById('inp_herramientas').value = p.herramientas || "";
+            document.getElementById('inp_problema_pedagogico').value = p.problema_pedagogico || "";
+            
+            // Ficha 2
+            document.getElementById('inp_necesidad_aprendizaje').value = p.necesidad_aprendizaje || "";
+            document.getElementById('inp_fundamento_pedagogico').value = p.fundamento_pedagogico || "";
+            document.getElementById('inp_resultado_aprendizaje').value = p.resultado_aprendizaje || "";
+            
+            // Ficha 3
+            document.getElementById('inp_organizacion_recurso').value = p.organizacion_recurso || "";
+            document.getElementById('inp_condiciones_avance').value = p.condiciones_avance || "";
+            document.getElementById('inp_tipo_feedback').value = p.tipo_feedback || "";
+            
+            // Ficha 4
+            document.getElementById('inp_herramienta_tecnica').value = p.herramienta_tecnica || "";
+            document.getElementById('inp_partes_apoyadas_ia').value = p.partes_apoyadas_ia || "";
+            document.getElementById('inp_partes_ajustadas').value = p.partes_ajustadas || "";
+            document.getElementById('inp_limitaciones_tecnicas').value = p.limitaciones_tecnicas || "";
+            document.getElementById('inp_decision_etica').value = p.decision_etica || "";
+            
+            // Cargar checkboxes de accesibilidad
+            const checks = document.querySelectorAll('.crit-check');
+            const userCrits = p.criterios_accesibilidad || [];
+            checks.forEach(chk => {
+                chk.checked = userCrits.includes(chk.value);
+            });
+
+            // Ficha 5
+            document.getElementById('inp_problema_detectado').value = p.problema_detectado || "";
+            document.getElementById('inp_cambio_realizado').value = p.cambio_realizado || "";
+            document.getElementById('inp_justificacion_cambio').value = p.justificacion_cambio || "";
+            document.getElementById('inp_aprendizaje_diseno').value = p.aprendizaje_diseno || "";
+            document.getElementById('inp_aprendizaje_ia').value = p.aprendizaje_ia || "";
+            document.getElementById('inp_decision_no_delegable').value = p.decision_no_delegable || "";
+            document.getElementById('inp_transferencia').value = p.transferencia || "";
+
+            // Nota de voz transcripción
+            document.getElementById('voiceTranscriptText').value = p.transcripcion_nota || "";
+        }
+
+        function guardarFichaActiva() {
+            const p = db.proyecto;
+            
+            if (activeCard === "Identificación") {
+                p.nombre_estudiante = document.getElementById('inp_nombre_estudiante').value;
+                p.nombre_recurso = document.getElementById('inp_nombre_recurso').value;
+                p.publico_destinatario = document.getElementById('inp_publico_destinatario').value;
+                p.fecha = document.getElementById('inp_fecha').value;
+                p.herramientas = document.getElementById('inp_herramientas').value;
+                p.problema_pedagogico = document.getElementById('inp_problema_pedagogico').value;
+                actualizarVistaHeader();
+                
+            } else if (activeCard === "Enfoque") {
+                p.necesidad_aprendizaje = document.getElementById('inp_necesidad_aprendizaje').value;
+                p.fundamento_pedagogico = document.getElementById('inp_fundamento_pedagogico').value;
+                p.resultado_aprendizaje = document.getElementById('inp_resultado_aprendizaje').value;
+                
+            } else if (activeCard === "Arquitectura") {
+                p.organizacion_recurso = document.getElementById('inp_organizacion_recurso').value;
+                p.condiciones_avance = document.getElementById('inp_condiciones_avance').value;
+                p.tipo_feedback = document.getElementById('inp_tipo_feedback').value;
+                
+            } else if (activeCard === "Técnico & Accesibilidad") {
+                p.herramienta_tecnica = document.getElementById('inp_herramienta_tecnica').value;
+                p.partes_apoyadas_ia = document.getElementById('inp_partes_apoyadas_ia').value;
+                p.partes_ajustadas = document.getElementById('inp_partes_ajustadas').value;
+                p.limitaciones_tecnicas = document.getElementById('inp_limitaciones_tecnicas').value;
+                p.decision_etica = document.getElementById('inp_decision_etica').value;
+                
+                // Guardar multiselect
+                const crits = [];
+                document.querySelectorAll('.crit-check:checked').forEach(chk => {
+                    crits.push(chk.value);
+                });
+                p.criterios_accesibilidad = crits;
+                
+            } else if (activeCard === "Reflexión") {
+                p.problema_detectado = document.getElementById('inp_problema_detectado').value;
+                p.cambio_realizado = document.getElementById('inp_cambio_realizado').value;
+                p.justificacion_cambio = document.getElementById('inp_justificacion_cambio').value;
+                p.aprendizaje_diseno = document.getElementById('inp_aprendizaje_diseno').value;
+                p.aprendizaje_ia = document.getElementById('inp_aprendizaje_ia').value;
+                p.decision_no_delegable = document.getElementById('inp_decision_no_delegable').value;
+                p.transferencia = document.getElementById('inp_transferencia').value;
+            }
+            
+            saveDB();
+            alert("¡Ficha guardada de forma persistente en tu navegador!");
+        }
+
+        // ==========================================================
+        // D. FLUJO DE PANTALLA ÚNICA E HIDE/SHOW
+        // ==========================================================
+        document.querySelectorAll('.ficha-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const sectionName = this.getAttribute('data-section');
+                activeCard = sectionName;
+                abrirSeccion(sectionName);
+            });
+        });
+
+        document.getElementById('btnBackToDashboard').addEventListener('click', function() {
+            volverAlDashboardTotal();
+        });
+
+        // ==========================================================
+        // D.1 REGRESO COMPLETO AL DASHBOARD (SALIENDO DE CUALQUIER VISTA DE IMPRESIÓN)
+        // ==========================================================
+        function volverAlDashboardTotal() {
+            activeCard = "Dashboard";
+
+            // Restaurar pantalla de inicio con todos los controles
+            document.getElementById('activeSectionContainer').style.display = "none";
+            document.getElementById('dashboardHome').style.display = "flex";
+
+            // Ocultar todos los paneles de fichas
+            document.querySelectorAll('.section-panel').forEach(panel => {
+                panel.style.display = "none";
+            });
+
+            // Salir por completo de la Vista para Imprimir (sidebar, KPIs, tema, etc.)
+            document.body.classList.remove('print-mode');
+            const printCheckbox = document.getElementById('togglePrintCheckbox');
+            if (printCheckbox) printCheckbox.checked = false;
+        }
+
+        function abrirSeccion(sectionName) {
+            document.getElementById('dashboardHome').style.display = "none";
+            document.getElementById('activeSectionContainer').style.display = "flex";
+            
+            // Ocultar todos y mostrar solo el activo
+            document.querySelectorAll('.section-panel').forEach(panel => {
+                panel.style.display = "none";
+            });
+            document.getElementById('panel-' + sectionName).style.display = "block";
+            
+            // Sincronizar por si se añadieron prompts en Kanban
+            if (sectionName === "Reflexión") {
+                renderPromptTable();
+                renderKanban();
+                renderEvidencias();
+            }
+        }
+
+        // Cambio de pestaña interna de Reflexión
+        function switchReflectionTab(tabId, btn) {
+            document.querySelectorAll('#panel-Reflexión .tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('#panel-Reflexión .tab-content').forEach(c => c.classList.remove('active'));
+            
+            btn.classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+            
+            if (tabId === 'tab-main-table') renderPromptTable();
+            if (tabId === 'tab-kanban-board') renderKanban();
+        }
+
+        // Sincronizar cambio de proyecto activo
+        document.getElementById('activeProjectSelector').addEventListener('change', function() {
+            initApp();
+        });
+
+
+        // ==========================================================
+        // E. TABLERO DE PROMPTS (MAIN TABLE & KANBAN SYNC)
+        // ==========================================================
+        function renderPromptTable() {
+            const tbody = document.getElementById('promptTableBodyGlobal');
+            if (!tbody) return;
+            tbody.innerHTML = "";
+            
+            db.items.forEach((item, idx) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="padding: 4px;"><strong>${item.id}</strong></td>
+                    <td style="padding: 4px;">
+                        <input type="text" style="font-size:11px; padding: 2px 4px; width: 100%; border:none; background:transparent; color:var(--text-main); font-weight:bold; margin-bottom: 2px;" value="${item.proposito}" onchange="actualizarDatoPrompt(${idx}, 'proposito', this.value)">
+                        <textarea style="font-size:10px; padding: 2px 4px; width: 100%; height: 36px; border:none; background:rgba(255,255,255,0.05); color:var(--text-muted); resize:none;" onchange="actualizarDatoPrompt(${idx}, 'prompt', this.value)">${item.prompt}</textarea>
+                    </td>
+                    <td style="padding: 4px;">
+                        <select style="font-size:10px; padding: 2px 4px; width: 100%; border: 1px solid var(--border-color); background: var(--card-color); color: var(--text-main);" onchange="actualizarDatoPrompt(${idx}, 'decision', this.value)">
+                            <option value="Se aceptó" ${item.decision === 'Se aceptó' ? 'selected' : ''}>Aceptado</option>
+                            <option value="Se modificó" ${item.decision === 'Se modificó' ? 'selected' : ''}>Modificado</option>
+                            <option value="Se descartó" ${item.decision === 'Se descartó' ? 'selected' : ''}>Descartado</option>
+                        </select>
+                    </td>
+                    <td class="actions" style="padding: 4px; text-align:center;">
+                        <button class="btn-delete" style="padding: 2px 4px; font-size:10px;" onclick="eliminarPrompt(${idx})">🗑️</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function actualizarDatoPrompt(idx, campo, valor) {
+            db.items[idx][campo] = valor;
+            saveDB();
+            // Sync renders
+            renderPromptTable();
+            renderKanban();
+        }
+
+        function eliminarPrompt(idx) {
+            if(confirm("¿Estás seguro de eliminar esta decisión del tablero?")) {
+                db.items.splice(idx, 1);
+                saveDB();
+                renderPromptTable();
+                renderKanban();
+            }
+        }
+
+        function agregarPromptManualGlobal() {
+            const prop = document.getElementById('gm_proposito').value.trim();
+            const dec = document.getElementById('gm_decision').value;
+            const prmpt = document.getElementById('gm_prompt').value.trim();
+
+            if (!prop || !prmpt) {
+                alert("Por favor completa el Propósito y el Prompt.");
+                return;
+            }
+
+            const nuevoId = String(Math.max(...db.items.map(x => parseInt(x.id) || 0), 0) + 1);
+            const nuevo = {
+                id: nuevoId,
+                fecha: new Date().toLocaleDateString('es-ES').replace(/\//g, '-'),
+                proposito: prop,
+                prompt: prmpt,
+                decision: dec,
+                justificacion: "Agregado manualmente al tablero global."
+            };
+
+            db.items.push(nuevo);
+            saveDB();
+            
+            // Limpiar inputs
+            document.getElementById('gm_proposito').value = "";
+            document.getElementById('gm_prompt').value = "";
+
+            renderPromptTable();
+            renderKanban();
+            alert("¡Prompt agregado al tablero!");
+        }
+
+        function renderKanban() {
+            const doneContainer = document.getElementById('kanban-done-container-global');
+            const progContainer = document.getElementById('kanban-prog-container-global');
+            const stuckContainer = document.getElementById('kanban-stuck-container-global');
+
+            if (!doneContainer || !progContainer || !stuckContainer) return;
+
+            doneContainer.innerHTML = "";
+            progContainer.innerHTML = "";
+            stuckContainer.innerHTML = "";
+
+            db.items.forEach((item, idx) => {
+                const card = document.createElement('div');
+                card.className = "kanban-card-item";
+                card.style.padding = "6px";
+                card.style.fontSize = "10px";
+                card.innerHTML = `
+                    <div class="kanban-card-title" style="font-weight:bold; margin-bottom: 2px;">#${item.id} - ${item.proposito}</div>
+                    <div class="kanban-card-prompt" style="font-size:9px; color:var(--text-muted); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.prompt}</div>
+                    <div class="kanban-card-controls" style="display:flex; justify-content:space-between; align-items:center;">
+                        <select style="font-size:9px; padding: 1px 3px;" onchange="cambiarDecisionKanban(${idx}, this.value)">
+                            <option value="Se aceptó" ${item.decision === 'Se aceptó' ? 'selected' : ''}>Aceptado</option>
+                            <option value="Se modificó" ${item.decision === 'Se modificó' ? 'selected' : ''}>Modificado</option>
+                            <option value="Se descartó" ${item.decision === 'Se descartó' ? 'selected' : ''}>Descartado</option>
+                        </select>
+                        <button class="btn-delete" style="padding: 0 4px; font-size:9px;" onclick="eliminarPrompt(${idx})">🗑️</button>
+                    </div>
+                `;
+
+                if (item.decision === "Se aceptó") doneContainer.appendChild(card);
+                else if (item.decision === "Se modificó") progContainer.appendChild(card);
+                else if (item.decision === "Se descartó") stuckContainer.appendChild(card);
+            });
+        }
+
+        function cambiarDecisionKanban(idx, nuevaDecision) {
+            db.items[idx].decision = nuevaDecision;
+            saveDB();
+            renderKanban();
+            renderPromptTable();
+        }
+
+        // CONTROLADOR DE PESTAÑAS GLOBALES
+        function switchGlobalSidebarTab(tabId, btn) {
+            document.querySelectorAll('.section-right-column .tabs-header .tab-btn').forEach(b => {
+                if (b.id && b.id.startsWith('btn-global')) {
+                    b.classList.remove('active');
+                }
+            });
+            document.querySelectorAll('.section-right-column > .monday-card > .tab-content').forEach(c => {
+                c.style.display = 'none';
+            });
+            
+            btn.classList.add('active');
+            document.getElementById(tabId).style.display = 'block';
+
+            if (tabId === 'gtab-ia-board') {
+                renderPromptTable();
+                renderKanban();
+            }
+        }
+
+        function switchSubTab(tabId, btn) {
+            document.querySelectorAll('#gtab-ia-board .tabs-header button').forEach(b => {
+                if (b.id && b.id.startsWith('btn-sub')) {
+                    b.classList.remove('active');
+                }
+            });
+            
+            document.getElementById('gtab-sub-table').style.display = 'none';
+            document.getElementById('gtab-sub-kanban').style.display = 'none';
+            
+            btn.classList.add('active');
+            document.getElementById(tabId).style.display = 'block';
+            
+            if (tabId === 'gtab-sub-table') renderPromptTable();
+            if (tabId === 'gtab-sub-kanban') renderKanban();
+        }
+
+
+        // ==========================================================
+        // ==========================================================
+        // F. NOTA DE VOZ GRABACIÓN Y TRANCRIPCIÓN (MEDIA RECORDER & WEB SPEECH API)
+        // ==========================================================
+        let mediaRecorder;
+        let audioChunks = [];
+        let recognition;
+        let final_transcript = '';
+        let isTranscribing = false;
+
+        const startBtn = document.getElementById('startRecord');
+        const stopBtn = document.getElementById('stopRecord');
+        const playback = document.getElementById('audioPlayback');
+        const statusSpan = document.getElementById('recordStatus');
+
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (SpeechRecognition) {
+                recognition = new SpeechRecognition();
+                recognition.continuous = true;
+                recognition.interimResults = true;
+                recognition.lang = 'es-ES';
+
+                recognition.onstart = function() {
+                    isTranscribing = true;
+                    statusSpan.innerText = "🎙️ Grabando y transcribiendo en vivo...";
+                    statusSpan.style.color = "var(--primary-green)";
+                };
+
+                recognition.onerror = function(event) {
+                    console.error("Error de transcripción: ", event.error);
+                };
+
+                recognition.onend = function() {
+                    isTranscribing = false;
+                };
+
+                recognition.onresult = function(event) {
+                    let interim_transcript = '';
+                    for (let i = event.resultIndex; i < event.results.length; ++i) {
+                        if (event.results[i].isFinal) {
+                            final_transcript += event.results[i][0].transcript;
+                        } else {
+                            interim_transcript += event.results[i][0].transcript;
+                        }
+                    }
+                    const text = final_transcript + interim_transcript;
+                    document.getElementById('voiceTranscriptText').value = text;
+                    db.proyecto.transcripcion_nota = text;
+                    saveDB();
+                };
+            } else {
+                statusSpan.innerText = "Listo para grabar (Transcripción no soportada en este navegador).";
+                statusSpan.style.color = "var(--primary-orange)";
+            }
+        }
+
+        startBtn.addEventListener('click', async () => {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                alert("Tu navegador no soporta grabación de audio nativa.");
+                return;
+            }
+
+            audioChunks = [];
+            final_transcript = '';
+            document.getElementById('voiceTranscriptText').value = '';
+            db.proyecto.transcripcion_nota = '';
+            saveDB();
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                
+                mediaRecorder.ondataavailable = (event) => {
+                    audioChunks.push(event.data);
+                };
+
+                mediaRecorder.onstop = () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+                    const reader = new FileReader();
+                    reader.readAsDataURL(audioBlob);
+                    reader.onloadend = () => {
+                        const base64Audio = reader.result;
+                        
+                        try {
+                            db.audioNota = base64Audio;
+                            saveDB();
+                            playback.src = base64Audio;
+                            playback.style.display = "block";
+                            if (recognition) {
+                                statusSpan.innerText = "¡Audio y transcripción guardados!";
+                            } else {
+                                statusSpan.innerText = "¡Audio grabado correctamente!";
+                            }
+                            statusSpan.style.color = "var(--primary-green)";
+                        } catch(e) {
+                            alert("El audio es demasiado grande para guardarse automáticamente en el navegador.");
+                        }
+                    };
+                };
+
+                mediaRecorder.start();
+                if (recognition) {
+                    try {
+                        recognition.start();
+                    } catch(e) {
+                        console.error(e);
+                    }
+                }
+                
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                if (!recognition) {
+                    statusSpan.innerText = "🎙️ Grabando audio...";
+                    statusSpan.style.color = "var(--primary-red)";
+                }
+            } catch(err) {
+                alert("Error al acceder al micrófono: " + err.message);
+            }
+        });
+
+        stopBtn.addEventListener('click', () => {
+            if (mediaRecorder && mediaRecorder.state !== "inactive") {
+                mediaRecorder.stop();
+                mediaRecorder.stream.getTracks().forEach(track => track.stop());
+            }
+            if (recognition) {
+                try {
+                    recognition.stop();
+                } catch(e) {
+                    console.error(e);
+                }
+            }
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            statusSpan.innerText = "Procesando grabación...";
+            statusSpan.style.color = "var(--text-muted)";
+        });
+
+        function agregarTranscripcionAlTablero() {
+            const text = document.getElementById('voiceTranscriptText').value.trim();
+            if (!text) {
+                alert("No hay texto transcrito para registrar.");
+                return;
+            }
+
+            const nuevoId = String(Math.max(...db.items.map(x => parseInt(x.id) || 0), 0) + 1);
+            const origen = (activeCard !== "Dashboard") ? activeCard : "General";
+            const nuevo = {
+                id: nuevoId,
+                fecha: new Date().toLocaleDateString('es-ES').replace(/\//g, '-'),
+                proposito: `Nota de voz (${origen})`,
+                prompt: text,
+                decision: "Se aceptó",
+                justificacion: "Registrado automáticamente desde nota de voz transcrita."
+            };
+
+            db.items.push(nuevo);
+            saveDB();
+            
+            // Sincronizar tabla y kanban si se encuentra en Reflexión
+            renderPromptTable();
+            renderKanban();
+            
+            alert("¡Transcripción registrada exitosamente en el Tablero de Prompts!");
+        }
+
+
+        // ==========================================================
+        // G. CARGADOR DE IMÁGENES/AUDIOS EVIDENCIA
+        // ==========================================================
+        document.getElementById('uploadScreenshots').addEventListener('change', function(e) {
+            const files = e.target.files;
+            procesarArchivosEvidencia(files, "image");
+        });
+
+        document.getElementById('uploadAudios').addEventListener('change', function(e) {
+            const files = e.target.files;
+            procesarArchivosEvidencia(files, "audio");
+        });
+
+        function procesarArchivosEvidencia(files, tipo) {
+            if(!db.evidencias) db.evidencias = [];
+            
+            Array.from(files).forEach(file => {
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    const base64Data = evt.target.result;
+                    
+                    const nuevaEvidencia = {
+                        nombre: file.name,
+                        tipo: tipo,
+                        size: file.size,
+                        data: base64Data
+                    };
+
+                    try {
+                        db.evidencias.push(nuevaEvidencia);
+                        saveDB();
+                        renderEvidencias();
+                    } catch(e) {
+                        alert("El archivo '" + file.name + "' es demasiado grande para persistir localmente. Considera usar archivos de menor peso.");
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function renderEvidencias() {
+            const container = document.getElementById('evidenceListContainer');
+            container.innerHTML = "";
+
+            if (!db.evidencias || db.evidencias.length === 0) {
+                container.innerHTML = `<span style="font-size:11px; color:var(--text-muted);">No hay capturas ni audios cargados en esta sesión.</span>`;
+                return;
+            }
+
+            db.evidencias.forEach((ev, idx) => {
+                const item = document.createElement('div');
+                item.className = "evidence-item";
+
+                let icon = ev.tipo === "image" ? "🖼️" : "🎵";
+                let thumb = "";
+                if(ev.tipo === "image" && ev.data) {
+                    thumb = `<img src="${ev.data}" class="evidence-thumb">`;
+                }
+
+                item.innerHTML = `
+                    <div class="evidence-meta">
+                        ${thumb || icon}
+                        <span title="${ev.nombre}">${ev.nombre.substring(0, 30)}</span>
+                    </div>
+                    <button class="btn-delete" style="padding:0px 4px;" onclick="eliminarEvidencia(${idx})">🗑️</button>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function eliminarEvidencia(idx) {
+            if (confirm("¿Estás seguro de eliminar este archivo de evidencia?")) {
+                db.evidencias.splice(idx, 1);
+                saveDB();
+                renderEvidencias();
+            }
+        }
+
+
+        // ==========================================================
+        // H. COMPILACIÓN DE INFORME E EXPORTADORES
+        // ==========================================================
+        function compilarInformeMD() {
+            const p = db.proyecto;
+            
+            // Crear tabla de prompts
+            let promptsTableMarkdown = "";
+            if (db.items && db.items.length > 0) {
+                promptsTableMarkdown += "\n| ID | Fecha | Propósito | Decisión frente a IA | Prompt / Instrucción | Justificación |\n";
+                promptsTableMarkdown += "| :--- | :--- | :--- | :--- | :--- | :--- |\n";
+                db.items.forEach(it => {
+                    const prop = it.proposito.replace(/\n/g, " ");
+                    const pr = it.prompt.replace(/\n/g, " ");
+                    const dec = it.decision;
+                    const just = it.justificacion.replace(/\n/g, " ");
+                    promptsTableMarkdown += `| ${it.id} | ${it.fecha} | ${prop} | ${dec} | ${pr} | ${just} |\n`;
+                });
+            } else {
+                promptsTableMarkdown = "*No se registraron interacciones en el tablero de IA.*";
+            }
+
+            // Listar nombres de capturas y audios
+            const screenshotsNames = db.evidencias.filter(x => x.tipo === "image").map(x => x.nombre).join(", ") || "Ninguno";
+            const audiosNames = db.evidencias.filter(x => x.tipo === "audio").map(x => x.nombre).join(", ") || "Ninguno";
+            const audioNotaInfo = db.audioNota ? "Nota de Voz grabada en el Dashboard activa." : "No se grabó nota de voz.";
+            const transcripcionInfo = db.proyecto.transcripcion_nota ? db.proyecto.transcripcion_nota : "Sin transcripción disponible.";
+
+            const reporte = `# Informe Ejecutivo de Trazabilidad del Proyecto
+
+## 1. Identificación General
+**Nombre del Estudiante o Equipo:**  
+{${p.nombre_estudiante || "Jorge Cuevas A."}}
+
+**Nombre del Recurso Digital:**  
+${p.nombre_recurso || ""}
+
+**Problema Pedagógico Abordado:**  
+${p.problema_pedagogico || ""}
+
+**Público Destinatario:**  
+${p.publico_destinatario || ""}
+
+**Fecha de Registro:**  
+${p.fecha || ""}
+
+**Herramientas Generales:**  
+${p.herramientas || ""}
+
+---
+
+## 2. Decisión Didáctica Principal
+**Necesidad de Aprendizaje:**  
+${p.necesidad_aprendizaje || ""}
+
+**Enfoque / Modelo Pedagógico:**  
+${p.fundamento_pedagogico || ""}
+
+**Resultado de Aprendizaje Relacionado:**  
+${p.resultado_aprendizaje || ""}
+
+---
+
+## 3. Arquitectura Básica del Recurso
+**Organización General:**  
+${p.organizacion_recurso || ""}
+
+**Condiciones de Avance:**  
+${p.condiciones_avance || ""}
+
+**Tipo de Retroalimentación:**  
+${p.tipo_feedback || ""}
+
+---
+
+## 4. Registro de Uso de IA y Prompts (Trazabilidad)
+${promptsTableMarkdown}
+
+---
+
+## 5. Decisiones Técnicas Principales
+**Herramienta o Lenguaje Técnico:**  
+${p.herramienta_tecnica || ""}
+
+**Partes Apoyadas por IA:**  
+${p.partes_apoyadas_ia || ""}
+
+**Partes Manuales:**  
+${p.partes_ajustadas || ""}
+
+**Limitaciones Técnicas:**  
+${p.limitaciones_tecnicas || ""}
+
+---
+
+## 6. Accesibilidad, Inclusión y Ética
+**Criterios Considerados:**  
+${p.criterios_accesibilidad ? p.criterios_accesibilidad.join(", ") : "No se seleccionaron"}
+
+**Decisión Ética / Inclusiva:**  
+${p.decision_etica || ""}
+
+---
+
+## 7. Iteraciones y Mejoras
+**Problema o Debilidad Detectada (Versión 1):**  
+${p.problema_detectado || ""}
+
+**Cambio Realizado:**  
+${p.cambio_realizado || ""}
+
+**Justificación del Cambio:**  
+${p.justificacion_cambio || ""}
+
+---
+
+## 8. Evidencias del Proceso
+**Screenshots o imágenes cargadas:**  
+${screenshotsNames}
+
+**Audios externos cargados:**  
+${audiosNames}
+
+**Reflexión de Audio Grabada en App:**  
+${audioNotaInfo}
+
+**Transcripción de la Nota de Voz:**  
+> ${transcripcionInfo}
+
+---
+
+## 9. Reflexión Final
+**Aprendizaje sobre Diseño Tecno-Pedagógico:**  
+${p.aprendizaje_diseno || ""}
+
+**Aprendizaje sobre el Uso de IA:**  
+${p.aprendizaje_ia || ""}
+
+**Decisión No Delegable en IA:**  
+${p.decision_no_delegable || ""}
+
+**Transferencia Profesional:**  
+${p.transferencia || ""}
+
+---
+**Creado por:** ${p.nombre_estudiante || "Jorge Cuevas A."}  
+**Fecha de Emisión:** ${new Date().toLocaleString()}
+`;
+
+            compiledReportText = reporte;
+            
+            // Mostrar en vista previa
+            document.getElementById('reportPreviewContainer').innerText = reporte;
+            
+            // Sincronizar en el contenedor invisible de impresión nativa
+            generarHTMLImpresion(reporte);
+
+            document.getElementById('compiledOptions').style.display = "flex";
+        }
+
+        function generarHTMLImpresion(markdown) {
+            const htmlContainer = document.getElementById('printOnlyReport');
+            
+            // Parser de Markdown hiper-simple del lado del cliente
+            let html = markdown
+                .replace(/^# (.*$)/gim, '<h1>$1</h1>')
+                .replace(/^## (.*$)/gim, '<h2>$1</h2>')
+                .replace(/^---$/gim, '<hr>')
+                .replace(/\*\*(.*?)\*\"/g, '<strong>$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                .replace(/\n/g, '<br>');
+
+            // Convertir tablas markdown
+            const lineas = markdown.split("\n");
+            let enTabla = false;
+            let tablaHTML = "<table>";
+            let lineasLimpias = [];
+
+            lineas.forEach(linea => {
+                if (linea.trim().startsWith("|")) {
+                    if (!enTabla) {
+                        enTabla = true;
+                        tablaHTML = "<table>";
+                    }
+                    const celdas = linea.split("|").map(x => x.trim()).filter((x, idx, arr) => idx > 0 && idx < arr.length - 1);
+                    if (celdas[0].includes("---")) return; // Separador
+                    
+                    tablaHTML += "<tr>";
+                    celdas.forEach(c => {
+                        tablaHTML += `<td>${c}</td>`;
+                    });
+                    tablaHTML += "</tr>";
+                } else {
+                    if (enTabla) {
+                        enTabla = false;
+                        tablaHTML += "</table>";
+                        lineasLimpias.push(tablaHTML);
+                    }
+                    lineasLimpias.push(linea);
+                }
+            });
+            
+            let markdownParsed = lineasLimpias.join("\n")
+                .replace(/^# (.*$)/gim, '<h1>$1</h1>')
+                .replace(/^## (.*$)/gim, '<h2>$1</h2>')
+                .replace(/^---$/gim, '<hr>')
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n/g, '<br>');
+
+            htmlContainer.innerHTML = markdownParsed;
+        }
+
+        // Descarga de Markdown
+        function descargarReporteMD() {
+            if(!compiledReportText) return;
+            const file = new Blob([compiledReportText], {type: 'text/markdown'});
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(file);
+            const nombreBase = limpiarNombreArchivo(db.proyecto.nombre_recurso);
+            a.download = `informe_ejecutivo_${nombreBase}.md`;
+            a.click();
+        }
+
+        // Descarga de PDF usando jsPDF
+        function descargarReportePDF() {
+            if(!compiledReportText) return;
+            
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(16);
+            doc.text("Project Track - Informe de Trazabilidad", 105, 15, { align: "center" });
+            
+            doc.setFont("helvetica", "italic");
+            doc.setFontSize(9);
+            doc.text("Creado por Jorge Cuevas A. • CDD", 105, 20, { align: "center" });
+            
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(10);
+            
+            const splitLines = doc.splitTextToSize(compiledReportText.replace(/#/g, ""), 180);
+            let y = 30;
+            
+            splitLines.forEach(line => {
+                if (y > 280) {
+                    doc.addPage();
+                    y = 20;
+                }
+                doc.text(line, 15, y);
+                y += 5.5;
+            });
+
+            const nombreBase = limpiarNombreArchivo(db.proyecto.nombre_recurso);
+            doc.save(`informe_ejecutivo_${nombreBase}.pdf`);
+        }
+
+        // Descargar Respaldo JSON
+        function descargarRespaldoJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(db, null, 4));
+            const dlAnchorElem = document.createElement('a');
+            const nombreBase = limpiarNombreArchivo(db.proyecto.nombre_recurso);
+            dlAnchorElem.setAttribute("href", dataStr);
+            dlAnchorElem.setAttribute("download", `respaldo_trazabilidad_${nombreBase}.json`);
+            dlAnchorElem.click();
+        }
+
+        // Cargar Respaldo JSON
+        document.getElementById('importJsonBackup').addEventListener('change', function(e) {
+            const fileReader = new FileReader();
+            fileReader.onload = function(evt) {
+                try {
+                    const parsed = JSON.parse(evt.target.result);
+                    if (parsed.proyecto) {
+                        db = parsed;
+                        saveDB();
+                        initApp();
+                        alert("¡Respaldo importado correctamente!");
+                    } else {
+                        alert("El archivo no tiene el formato de respaldo de trazabilidad adecuado.");
+                    }
+                } catch(err) {
+                    alert("Error al leer el archivo JSON: " + err.message);
+                }
+            };
+            fileReader.readAsText(e.target.files[0]);
+        });
+
+        function limpiarNombreArchivo(texto) {
+            if(!texto) return "trazabilidad";
+            return texto.toLowerCase().replace(/[^a-z0-9]/g, "_").substring(0, 30);
+        }
+
+
+        // ==========================================================
+        // I. MANEJO DE VISTA DE IMPRESIÓN (PRINT PREVIEW / MEDIA)
+        // ==========================================================
+        function imprimirYRegresar() {
+            window.print();
+            setTimeout(() => {
+                volverAlDashboardTotal();
+            }, 300);
+        }
+
+        document.getElementById('togglePrintCheckbox').addEventListener('change', function(e) {
+            if(e.target.checked) {
+                document.body.classList.add('print-mode');
+                compilarInformeMD();
+            } else {
+                document.body.classList.remove('print-mode');
+            }
+        });
+
+        // Inicializar al cargar
+        window.onload = initApp;
+    </script>
+</body>
+</html>
